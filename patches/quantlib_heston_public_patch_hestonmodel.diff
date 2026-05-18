@@ -1,0 +1,271 @@
+--- quantlib_clean_baseline/test-suite/hestonmodel.cpp
++++ quantlib_eq_pull_sandbox_calibration_import_20260507_134224/test-suite/hestonmodel.cpp
+@@ -26,6 +26,7 @@
+ #include <ql/math/functional.hpp>
+ #include <ql/math/integrals/gausslobattointegral.hpp>
+ #include <ql/math/optimization/differentialevolution.hpp>
++#include <ql/experimental/math/particleswarmoptimization.hpp>
+ #include <ql/math/optimization/levenbergmarquardt.hpp>
+ #include <ql/math/randomnumbers/rngtraits.hpp>
+ #include <ql/methods/finitedifferences/operators/numericaldifferentiation.hpp>
+@@ -324,13 +325,93 @@
+     const Handle<YieldTermStructure> dividendTS = marketData.dividendYield;
+     const Handle<Quote> s0 = marketData.s0;
+ 
+-    const std::vector<ext::shared_ptr<CalibrationHelper> >& options = marketData.options;
+-
+-    const Real v0=0.1;
+-    const Real kappa=1.0;
+-    const Real theta=0.1;
+-    const Real sigma=0.5;
+-    const Real rho=-0.5;
++    const std::vector<ext::shared_ptr<CalibrationHelper> >& allOptions = marketData.options;
++
++    const char* heldoutRaw = std::getenv("HCTRL_HESTON_HELDOUT_SPLIT");
++    std::string heldoutSplit = heldoutRaw ? heldoutRaw : "NONE";
++
++    std::vector<ext::shared_ptr<CalibrationHelper> > trainOptions;
++    std::vector<ext::shared_ptr<CalibrationHelper> > heldoutOptions;
++
++    for (Size idx = 0; idx < allOptions.size(); ++idx) {
++        const Size strikeIndex = idx / 8;
++        const Size maturityIndex = idx % 8;
++
++        bool isHeldout = false;
++        if (heldoutSplit == "MATURITY_EVEN_HELDOUT") {
++            isHeldout = (maturityIndex % 2 == 0);
++        } else if (heldoutSplit == "STRIKE_EVEN_HELDOUT") {
++            isHeldout = (strikeIndex % 2 == 0);
++        } else if (heldoutSplit == "CHECKERBOARD_HELDOUT") {
++            isHeldout = ((strikeIndex + maturityIndex) % 2 == 0);
++        }
++
++        if (isHeldout)
++            heldoutOptions.push_back(allOptions[idx]);
++        else
++            trainOptions.push_back(allOptions[idx]);
++    }
++
++    const std::vector<ext::shared_ptr<CalibrationHelper> >& options = trainOptions;
++
++    std::cerr
++        << "HCTRL_HESTON_HELDOUT_SPLIT"
++        << " split=" << heldoutSplit
++        << " all_helpers=" << allOptions.size()
++        << " train_helpers=" << trainOptions.size()
++        << " heldout_helpers=" << heldoutOptions.size()
++        << std::endl;
++
++    Real v0=0.1;
++    Real kappa=1.0;
++    Real theta=0.1;
++    Real sigma=0.5;
++    Real rho=-0.5;
++
++    const char* initRegimeRaw = std::getenv("HCTRL_HESTON_INIT_REGIME");
++    std::string initRegime = initRegimeRaw ? initRegimeRaw : "BASELINE_INIT";
++
++    if (initRegime == "BAD_LOW_VOL") {
++        v0 = 0.0001;
++        kappa = 0.01;
++        theta = 0.0001;
++        sigma = 0.0001;
++        rho = 0.95;
++    } else if (initRegime == "BAD_HIGH_VOL") {
++        v0 = 5.0;
++        kappa = 50.0;
++        theta = 5.0;
++        sigma = 10.0;
++        rho = -0.95;
++    } else if (initRegime == "BAD_RHO_POSITIVE") {
++        v0 = 0.5;
++        kappa = 5.0;
++        theta = 0.5;
++        sigma = 2.0;
++        rho = 0.99;
++    } else if (initRegime == "BAD_KAPPA_LOW") {
++        v0 = 0.2;
++        kappa = 0.001;
++        theta = 0.2;
++        sigma = 3.0;
++        rho = -0.2;
++    } else if (initRegime == "BAD_KAPPA_HIGH") {
++        v0 = 0.2;
++        kappa = 50.0;
++        theta = 0.2;
++        sigma = 3.0;
++        rho = -0.2;
++    }
++
++    std::cerr
++        << "HCTRL_HESTON_INIT_REGIME"
++        << " regime=" << initRegime
++        << " theta=" << theta
++        << " kappa=" << kappa
++        << " sigma=" << sigma
++        << " rho=" << rho
++        << " v0=" << v0
++        << std::endl;
+ 
+     const ext::shared_ptr<HestonProcess> process(
+         ext::make_shared<HestonProcess>(
+@@ -348,22 +429,147 @@
+     const Array params = model->params();
+     for (const auto& engine : engines) {
+         model->setParams(params);
+-        for (const auto& option : options)
++        for (const auto& option : allOptions)
+             ext::dynamic_pointer_cast<BlackCalibrationHelper>(option)->setPricingEngine(engine);
+ 
+-        LevenbergMarquardt om(1e-8, 1e-8, 1e-8);
+-        model->calibrate(options, om,
+-                         EndCriteria(400, 40, 1.0e-8, 1.0e-8, 1.0e-8));
+-
+-        Real sse = 0;
+-        for (Size i = 0; i < 13*8; ++i) {
+-            const Real diff = options[i]->calibrationError()*100.0;
+-            sse += diff*diff;
+-        }
++        std::string selectedOptimizer = "LM";
++        if (const char* raw = std::getenv("HCTRL_QUANTLIB_CALIBRATION_OPTIMIZER"))
++            selectedOptimizer = raw;
++
++        const Array initialParams = model->params();
++        EndCriteria lmEc(400, 40, 1.0e-8, 1.0e-8, 1.0e-8);
++        Array hestonLow(5), hestonHigh(5);
++        hestonLow[0] = 0.001;   hestonHigh[0] = 1.0;    // theta
++        hestonLow[1] = 0.001;   hestonHigh[1] = 50.0;   // kappa
++        hestonLow[2] = 0.001;   hestonHigh[2] = 5.0;    // sigma
++        hestonLow[3] = -0.999;  hestonHigh[3] = 0.999;  // rho
++        hestonLow[4] = 0.001;   hestonHigh[4] = 1.0;    // v0
++        Constraint hestonPsoConstraint = NonhomogeneousBoundaryConstraint(hestonLow, hestonHigh);
++        Constraint hestonLmConstraint = hestonPsoConstraint;
++
++        if (selectedOptimizer == "HYBRID_PSO_LM") {
++            Size agents = 30;
++            if (const char* raw = std::getenv("HCTRL_QUANTLIB_CALIBRATION_PSO_AGENTS"))
++                agents = static_cast<Size>(std::atol(raw));
++
++            Size kneighbor = 10;
++            if (const char* raw = std::getenv("HCTRL_QUANTLIB_CALIBRATION_PSO_K"))
++                kneighbor = static_cast<Size>(std::atol(raw));
++
++            Size threshold = 50;
++            if (const char* raw = std::getenv("HCTRL_QUANTLIB_CALIBRATION_PSO_THRESHOLD"))
++                threshold = static_cast<Size>(std::atol(raw));
++
++            Real levyAlpha = 1.2;
++            if (const char* raw = std::getenv("HCTRL_QUANTLIB_CALIBRATION_PSO_LEVY_ALPHA"))
++                levyAlpha = std::atof(raw);
++
++            Real c1 = 1.7;
++            if (const char* raw = std::getenv("HCTRL_QUANTLIB_CALIBRATION_PSO_C1"))
++                c1 = std::atof(raw);
++
++            Real c2 = 2.5;
++            if (const char* raw = std::getenv("HCTRL_QUANTLIB_CALIBRATION_PSO_C2"))
++                c2 = std::atof(raw);
++
++            unsigned long seed = 127;
++            if (const char* raw = std::getenv("HCTRL_QUANTLIB_SEED"))
++                seed = std::strtoul(raw, nullptr, 10);
++
++            try {
++                auto topology = ext::make_shared<KNeighbors>(kneighbor);
++                auto inertia = ext::make_shared<LevyFlightInertia>(levyAlpha, threshold, seed);
++                ParticleSwarmOptimization pso(agents, topology, inertia, c1, c2, seed);
++                EndCriteria psoEc(1200, 300, 1.0e-6, 1.0e-6, 1.0e-6);
++
++                model->calibrate(options, pso, psoEc, hestonPsoConstraint);
++
++                std::cout << "HCTRL_HESTON_DAX_STAGE"
++                          << " optimizer=HYBRID_PSO_LM"
++                          << " stage=PSO_WARM_START"
++                          << " engine=" << typeid(*engine).name()
++                          << " function_evaluations=" << model->functionEvaluation()
++                          << " end_criteria=" << model->endCriteria()
++                          << " params=" << model->params()
++                          << std::endl;
++
++                LevenbergMarquardt lm(1e-8, 1e-8, 1e-8);
++                model->calibrate(options, lm, lmEc, hestonLmConstraint);
++
++                std::cout << "HCTRL_HESTON_DAX_STAGE"
++                          << " optimizer=HYBRID_PSO_LM"
++                          << " stage=LM_REFINEMENT"
++                          << " engine=" << typeid(*engine).name()
++                          << " function_evaluations=" << model->functionEvaluation()
++                          << " end_criteria=" << model->endCriteria()
++                          << " params=" << model->params()
++                          << std::endl;
++            } catch (const std::exception& e) {
++                std::cout << "HCTRL_HESTON_DAX_FAIL"
++                          << " optimizer=HYBRID_PSO_LM"
++                          << " engine=" << typeid(*engine).name()
++                          << " params=" << model->params()
++                          << " error=\"" << e.what() << "\""
++                          << std::endl;
++
++                model->setParams(initialParams);
++                LevenbergMarquardt lmFallback(1e-8, 1e-8, 1e-8);
++                model->calibrate(options, lmFallback, lmEc);
++
++                std::cout << "HCTRL_HESTON_DAX_STAGE"
++                          << " optimizer=LM_FALLBACK_FROM_HYBRID"
++                          << " stage=LM_FALLBACK"
++                          << " engine=" << typeid(*engine).name()
++                          << " function_evaluations=" << model->functionEvaluation()
++                          << " end_criteria=" << model->endCriteria()
++                          << " params=" << model->params()
++                          << std::endl;
++            }
++        } else {
++            LevenbergMarquardt om(1e-8, 1e-8, 1e-8);
++            model->calibrate(options, om, lmEc);
++        }
++
++        auto computeSse = [](const std::vector<ext::shared_ptr<CalibrationHelper> >& helpers) {
++            Real localSse = 0.0;
++            for (const auto& helper : helpers) {
++                const Real diff = helper->calibrationError()*100.0;
++                localSse += diff*diff;
++            }
++            return localSse;
++        };
++
++        Real trainSse = computeSse(trainOptions);
++        Real heldoutSse = computeSse(heldoutOptions);
++        Real allSse = computeSse(allOptions);
++        Real sse = trainSse;
++
++        std::cout << "HCTRL_HESTON_DAX_STATS"
++                  << " optimizer=" << selectedOptimizer
++                  << " engine=" << typeid(*engine).name()
++                  << " helpers=" << options.size()
++                  << " sse=" << sse
++                  << " expected_sse=177.2"
++                  << " params=" << model->params()
++                  << std::endl;
++
++        std::cout << "HCTRL_HESTON_DAX_HELDOUT_STATS"
++                  << " optimizer=" << selectedOptimizer
++                  << " split=" << heldoutSplit
++                  << " engine=" << typeid(*engine).name()
++                  << " train_helpers=" << trainOptions.size()
++                  << " heldout_helpers=" << heldoutOptions.size()
++                  << " all_helpers=" << allOptions.size()
++                  << " train_sse=" << trainSse
++                  << " heldout_sse=" << heldoutSse
++                  << " all_sse=" << allSse
++                  << " params=" << model->params()
++                  << std::endl;
++
+         Real expected = 177.2; //see article by A. Sepp.
+-        if (std::fabs(sse - expected) > 1.0) {
++        if (heldoutOptions.empty() && std::fabs(allSse - expected) > 1.0) {
+             BOOST_FAIL("Failed to reproduce calibration error"
+-                       << "\n    calculated: " << sse
++                       << "\n    calculated: " << allSse
+                        << "\n    expected:   " << expected);
+         }
+     }
