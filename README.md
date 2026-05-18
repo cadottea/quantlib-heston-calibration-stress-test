@@ -21,6 +21,8 @@ Color key: red = failed/high-error controls; green = selected control; orange = 
 
 For a concise hiring-oriented quant-engineering summary, see [`docs/quant_engineering_brief.md`](docs/quant_engineering_brief.md).
 
+For context on why this intervention was tested despite related methods existing in the literature, see [`docs/literature_alignment.md`](docs/literature_alignment.md).
+
 ## Why this matters
 
 Heston calibration can be sensitive to initialization and optimizer behavior. A calibration method that looks acceptable in-sample can still fail under bad initial parameters or held-out surface tests.
