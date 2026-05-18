@@ -19,6 +19,8 @@ The purpose is to test whether a selected Heston calibration control can recover
 
 Color key: red = failed/high-error controls; green = selected control; orange = brute-force successful control; blue = runtime-ratio support.
 
+For a concise hiring-oriented quant-engineering summary, see [`docs/quant_engineering_brief.md`](docs/quant_engineering_brief.md).
+
 ## Why this matters
 
 Heston calibration can be sensitive to initialization and optimizer behavior. A calibration method that looks acceptable in-sample can still fail under bad initial parameters or held-out surface tests.
