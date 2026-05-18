@@ -54,7 +54,7 @@ From the 90-run hostile held-out sweep:
 | Selected | 244.743 | 298.005 | 54.48 s |
 | Brute-force hybrid | 244.742 | 298.004 | 127.41 s |
 
-The successful selected control matched the brute-force strong control’s pricing-error quality while running about `2.34x` faster.
+The successful selected control matched the brute-force hybrid control’s pricing-error quality while running about `2.34x` faster.
 
 ## Alpha-proxy avoided-error result
 

@@ -81,6 +81,6 @@ Result:
 
 This is alpha-proxy evidence, not realized trading alpha.
 
-The result shows calibration robustness, held-out pricing-error reduction, and improved runtime relative to a brute-force strong hybrid control.
+The result shows calibration robustness, held-out pricing-error reduction, and improved runtime relative to a brute-force hybrid control.
 
 It does not show realized historical or live-market PnL.
