@@ -170,3 +170,11 @@ The strongest supported claim is calibration robustness and held-out pricing-err
 ## Next stronger test
 
 A stronger future version should use dated option-surface snapshots, information-available-at-time calibration, transaction costs, and out-of-sample PnL or hedge-error scoring.
+
+---
+
+## See also
+
+- [`lean-cross-impact-no-price-manipulation`](https://github.com/cadottea/lean-cross-impact-no-price-manipulation) — Lean 4 machine-verified proof that passivity conditions exclude price manipulation in nonlinear multi-asset impact models (0 sorry, 0 custom axioms).
+- [`qcl-native-pack-001`](https://github.com/cadottea/qcl-native-pack-001) — Audited, Lean-compatible engine package for QuantConnect/Lean research workflows (contact-gated).
+- [`whisper-decoder-control-basin`](https://github.com/cadottea/whisper-decoder-control-basin) — Decoder-scoring intervention for whisper.cpp — 10-22% relative WER reduction, cross-model validated.
