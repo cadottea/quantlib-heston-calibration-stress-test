@@ -1,0 +1,31 @@
+field,value
+architecture,arm64
+operating_system,"ProductName:		macOS
+ProductVersion:		15.8.2
+BuildVersion:		24H232"
+python,3.14.7
+cmake,"cmake version 3.31.3
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake)."
+compiler,"Apple clang version 17.0.0 (clang-1700.0.13.5)
+Target: arm64-apple-darwin24.6.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin"
+compiler_cache_sha256,ef202118102174c81ca9176a7dda232b41fbf7c25209d16cbfcdf985f26af537
+upstream_commit,fedf402ab8423d027468757c110259e2d7a9c8cd
+CMAKE_BUILD_TYPE,Release
+CMAKE_CXX_FLAGS,-I/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include
+CMAKE_CXX_FLAGS_RELEASE,-O3 -DNDEBUG
+CMAKE_OSX_ARCHITECTURES,
+CMAKE_OSX_DEPLOYMENT_TARGET,
+CMAKE_CXX_STANDARD,not explicitly set
+Boost_VERSION,not explicitly set
+Boost_VERSION_STRING,not explicitly set
+QL_BUILD_TEST_SUITE,ON
+QL_ENABLE_THREAD_SAFE_OBSERVER_PATTERN,OFF
+QL_USE_STD_SHARED_PTR,OFF
+QL_USE_STD_OPTIONAL,ON
+QL_USE_STD_FUNCTION,not explicitly set
+compiled_library_filename,libQuantLib.1.43.0.dylib
+compiled_library_bytes,30255056
+compiled_library_sha256,f6b27c4a159b46ee1dbc4f37cdccd0b102200d792d51e7d5b767abb6d6ac78b6

@@ -1,0 +1,2 @@
+observed_at_et,experiment_batch,reason,completed_registered_trials,interrupted_trial,recovery_batch,protocol_change
+2026-12-22 12:04:28,batch12,Host restart indicated by 11-minute system uptime after interrupted run,2,cell_01/timing/Brute_02,batch13,None

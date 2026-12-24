@@ -42,6 +42,8 @@ Across the strongest 90-run held-out stress sweep:
 - `Brute-force hybrid` recovered the low-error solution but was slower.
 - `Selected` recovered essentially the same low-error solution as `Brute-force hybrid` while running about `2.34x` faster.
 
+The December 2026 full stress test below reran this sweep, reproduced its held-out errors exactly, and added standard baselines: restarted LM, standard PSO followed by LM, and Differential Evolution followed by LM.
+
 This is not a claim of realized trading alpha. It is a calibration robustness and held-out pricing-error result.
 
 ## Main numerical results
@@ -57,6 +59,38 @@ From the 90-run hostile held-out sweep:
 | Brute-force hybrid | 244.742 | 298.004 | 127.41 s |
 
 The successful selected control matched the brute-force hybrid control’s pricing-error quality while running about `2.34x` faster.
+
+## Full stress test (December 2026)
+
+Full report: [`reports/HESTON_FULL_TEST_REPORT.md`](reports/HESTON_FULL_TEST_REPORT.md). Result CSVs: [`reproduction/`](reproduction/).
+
+The test ran 3,870 registered trials on QuantLib's DAX calibration surface: three held-out splits, two hostile-start regimes and three seeds, with five repetitions per cell of each original hybrid. Errors are implied-volatility errors in volatility percentage points. A run succeeds when its held-out SSE is within 1% of the best held-out SSE found for that split and pricing engine.
+
+| configuration | success share | mean held-out SSE | median runtime | median objective evaluations |
+|---|---:|---:|---:|---:|
+| Selected | 100.0% | 244.743 | 141.5 s | 43,263 |
+| Brute-force hybrid | 100.0% | 244.742 | 374.2 s | 108,291 |
+| LM (hostile start) | 0.0% | 893,690 | 0.66 s | 238 |
+| Standard PSO followed by LM | 100.0% | 244.743 | 111.0 s | 49,263 |
+| Differential Evolution followed by LM | 94.4% | 259.113 | 73.3 s | 28,980 |
+| LM restarts within Selected's runtime | 100.0% | 244.743 | 151.6 s | incomplete counts |
+| LM restarts within brute-force runtime | 100.0% | 244.743 | 411.5 s | 116,994 |
+| LM from one uniform random start | 68.0% | 24,621.7 | 0.34 s | 350 |
+
+What it shows:
+
+- Plain LM from hostile starts failed every run. Selected's held-out RMSE is 60.43 times lower (square root of the mean held-out SSE ratio).
+- Selected reached the best held-out fit in every run, and so did standard PSO followed by LM and LM restarts given the same runtime. Standard PSO followed by LM was faster (111.0 s against 141.5 s median).
+- Differential Evolution followed by LM was the fastest and cheapest global method, and it missed the best fit in 3 of 9 fits in one group (checkerboard split, high-volatility hostile start).
+- Of the methods that never missed, Selected used the fewest objective evaluations (known counts; the Selected-runtime restart counts are incomplete lower bounds, with a mean of at least 49,260 per job against Selected's 45,493).
+- A single uniform random LM start failed on 34.2% of 3,600 starts on at least one pricing engine.
+- QuantLib's PSO starts its swarm from a Sobol sequence inside the constraint box, not from the supplied hostile parameter vector, so for the hybrids the hostile-start label does not change the starting swarm (report, "Paired hostile-regime runtime diagnostic").
+
+Brute-force / Selected speed ratios, and where each comes from:
+
+- `2.34x`: ratio of mean runtimes in the original 90-run sweep (table above).
+- `2.54x`: the same ratio when this report reran that 90-run sweep; timing depends on machine load.
+- `2.48x`: the same ratio across the full test (90 jobs per hybrid); the median per-cell ratio is 2.56, range 1.73 to 3.09.
 
 ## Alpha-proxy avoided-error result
 
@@ -74,6 +108,8 @@ This is still not realized trading alpha. It is an avoided-pricing-error proxy.
 
 ## Public files
 
+- `reports/HESTON_FULL_TEST_REPORT.md`
+- `reproduction/` (result CSVs cited by the full report)
 - `patches/quantlib_heston_public_patch_hestonmodel.diff`
 - `scripts/run_heston_heldout_pricing_sweep.py`
 - `scripts/run_heston_alpha_proxy_from_heldout_csv.py`

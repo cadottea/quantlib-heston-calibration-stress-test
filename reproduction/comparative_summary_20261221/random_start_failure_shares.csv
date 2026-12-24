@@ -1,0 +1,6 @@
+scope,attempts,failed,failure_share
+N8QuantLib15COSHestonEngineE,3600,1215,0.3375
+N8QuantLib20AnalyticHestonEngineE,3600,1124,0.31222222222222223
+N8QuantLib30ExponentialFittingHestonEngineE,3600,1119,0.31083333333333335
+at_least_one_engine_failed,3600,1231,0.34194444444444444
+all_three_engines_failed,3600,1087,0.30194444444444446
